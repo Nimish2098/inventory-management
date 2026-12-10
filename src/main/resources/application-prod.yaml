@@ -1,11 +1,16 @@
-
-
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
-
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: ${REDIS_HOST_PORT:6379}
+    task:
+      scheduling:
+        pool:
+          size: 4
   jpa:
     hibernate:
       ddl-auto: validate
