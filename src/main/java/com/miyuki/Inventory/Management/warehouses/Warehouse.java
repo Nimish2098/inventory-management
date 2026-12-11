@@ -28,4 +28,11 @@ public class Warehouse {
     @JoinColumn(name = "owner_id")
     private UserAccount owner;
 
+    private String address;
+    private String city;
+    private String state;
+    private String postalCode;
+    private Double latitude;
+    private Double longitude;
+
 }

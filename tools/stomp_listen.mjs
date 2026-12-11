@@ -11,7 +11,7 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;
 };
-const url = opt('url', 'ws://localhost:8080/ws');
+const url = opt('url', 'ws://localhost:8081/ws');
 const token = opt('token');
 const raw = args.includes('--raw');
 if (!token) {

@@ -34,11 +34,17 @@ public class CustomerService {
         }
 
         Customer customer = Customer.builder()
-                .name(request.name())
-                .email(request.email())
-                .owner(userRepository.findById(currentUser.id())
-                        .orElseThrow(() -> new ResourceNotFoundException("User account not found")))
-                .build();
+                                    .name(request.name())
+                                    .email(request.email())
+                                    .address(request.address())
+                                    .city(request.city())
+                                    .state(request.state())
+                                    .postalCode(request.postalCode())
+                                    .latitude(request.latitude())
+                                    .longitude(request.longitude())
+                                    .owner(userRepository.findById(currentUser.id())
+                                                         .orElseThrow(() -> new ResourceNotFoundException("User account not found")))
+                                    .build();
 
         return toResponse(customerRepository.save(customer));
     }
@@ -57,6 +63,16 @@ public class CustomerService {
     }
 
     private CustomerResponse toResponse(Customer customer) {
-        return new CustomerResponse(customer.getId(), customer.getName(), customer.getEmail());
+        return new CustomerResponse(
+            customer.getId(),
+            customer.getName(),
+            customer.getEmail(),
+            customer.getAddress(),
+            customer.getCity(),
+            customer.getState(),
+            customer.getPostalCode(),
+            customer.getLatitude(),
+            customer.getLongitude()
+        );
     }
 }

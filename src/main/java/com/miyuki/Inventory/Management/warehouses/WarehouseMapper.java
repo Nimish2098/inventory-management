@@ -14,6 +14,12 @@ public class WarehouseMapper {
         warehouse.setName(request.name().trim());
         warehouse.setCapacity(request.capacity());
         warehouse.setActive(true);
+        warehouse.setAddress(request.address());
+        warehouse.setCity(request.city());
+        warehouse.setState(request.state());
+        warehouse.setPostalCode(request.postalCode());
+        warehouse.setLatitude(request.latitude());
+        warehouse.setLongitude(request.longitude());
         return warehouse;
     }
 
@@ -25,6 +31,12 @@ public class WarehouseMapper {
         warehouse.setName(request.name().trim());
         warehouse.setCapacity(request.capacity());
         warehouse.setActive(request.isActive());
+        warehouse.setAddress(request.address());
+        warehouse.setCity(request.city());
+        warehouse.setState(request.state());
+        warehouse.setPostalCode(request.postalCode());
+        warehouse.setLatitude(request.latitude());
+        warehouse.setLongitude(request.longitude());
     }
 
     public WarehouseResponse toResponse(Warehouse warehouse) {
@@ -33,7 +45,13 @@ public class WarehouseMapper {
             warehouse.getCode(),
             warehouse.getName(),
             warehouse.getCapacity(),
-            warehouse.isActive()
+            warehouse.isActive(),
+            warehouse.getAddress(),
+            warehouse.getCity(),
+            warehouse.getState(),
+            warehouse.getPostalCode(),
+            warehouse.getLatitude(),
+            warehouse.getLongitude()
         );
     }
 }

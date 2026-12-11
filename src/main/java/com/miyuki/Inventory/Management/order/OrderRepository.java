@@ -20,4 +20,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :orderId and o.customer.owner.id = :ownerId")
     Optional<Order> findByIdForUpdate(@Param("orderId") Long orderId, @Param("ownerId") Long ownerId);
+    boolean existsByVehicle_IdAndStatusIn(
+        Long vehicleId,
+        List<OrderStatus> statuses
+    );
+    List<Order> findAllByVehicle_Id(Long vehicleId);
 }

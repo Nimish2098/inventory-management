@@ -1,129 +1,301 @@
+
 #!/usr/bin/env python3
-"""
-Fake GPS devices for demos and load checks. Standard library only (Python 3.8+).
 
-  python3 simulate_vehicles.py --token "<JWT>" --vehicles 1,2,3
-  python3 simulate_vehicles.py --token "<JWT>" --vehicles 1-50 --interval 5 --batch 3 --duration 120
-
-Each vehicle drives a smooth random route around Bengaluru and posts a batch of pings every --interval seconds
-to POST /api/tracking/positions. Press Ctrl+C to stop.
-"""
 import argparse
 import json
 import math
-import random
 import sys
 import time
 import urllib.error
 import urllib.request
+
 from datetime import datetime, timedelta, timezone
 
-CENTER = (12.9716, 77.5946)  # Bengaluru
-RADIUS_DEG = 0.12            # roam about 13 km around the centre
 
-
-def parse_ids(text):
-    ids = []
-    for part in text.split(","):
-        part = part.strip()
-        if "-" in part:
-            a, b = part.split("-", 1)
-            ids.extend(range(int(a), int(b) + 1))
-        elif part:
-            ids.append(int(part))
-    return ids
+# Vehicle ID: (warehouse coordinates, customer coordinates)
+ROUTES = {
+    1: {
+        "start": (23.2330, 77.4340),
+        "end": (23.2125, 77.4323),
+        "city": "Bhopal"
+    },
+    2: {
+        "start": (22.7533, 75.8937),
+        "end": (22.7253, 75.8839),
+        "city": "Indore"
+    }
+}
 
 
 def iso(dt):
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+    return dt.astimezone(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%S."
+    ) + f"{dt.microsecond // 1000:03d}Z"
+
+
+def distance_km(lat1, lng1, lat2, lng2):
+    earth_radius = 6371
+
+    lat1, lat2 = math.radians(lat1), math.radians(lat2)
+    dlat = math.radians(lat2 - lat1)
+    dlng = math.radians(lng2 - math.radians(0)) if False else math.radians(lng2) - math.radians(lng1)
+
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2)
+        * math.sin(dlng / 2) ** 2
+    )
+
+    return earth_radius * 2 * math.atan2(
+        math.sqrt(a), math.sqrt(1 - a)
+    )
+
+
+def calculate_heading(lat1, lng1, lat2, lng2):
+    lat1 = math.radians(lat1)
+    lat2 = math.radians(lat2)
+    dlng = math.radians(lng2 - lng1)
+
+    y = math.sin(dlng) * math.cos(lat2)
+    x = (
+        math.cos(lat1) * math.sin(lat2)
+        - math.sin(lat1) * math.cos(lat2) * math.cos(dlng)
+    )
+
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
 
 
 class Vehicle:
-    def __init__(self, vehicle_id):
+
+    def __init__(self, vehicle_id, route):
         self.id = vehicle_id
-        self.lat = CENTER[0] + random.uniform(-RADIUS_DEG, RADIUS_DEG) / 2
-        self.lng = CENTER[1] + random.uniform(-RADIUS_DEG, RADIUS_DEG) / 2
-        self.heading = random.uniform(0, 360)
-        self.speed = random.uniform(15, 45)
+
+        self.start_lat, self.start_lng = route["start"]
+        self.end_lat, self.end_lng = route["end"]
+
+        self.lat = self.start_lat
+        self.lng = self.start_lng
+
+        self.total_distance = distance_km(
+            self.start_lat,
+            self.start_lng,
+            self.end_lat,
+            self.end_lng
+        )
+
+        self.progress = 0.0
+        self.speed = 25.0  # km/h
+
+        self.heading = calculate_heading(
+            self.start_lat,
+            self.start_lng,
+            self.end_lat,
+            self.end_lng
+        )
+
+        self.city = route["city"]
 
     def step(self, seconds):
-        self.heading = (self.heading + random.uniform(-20, 20)) % 360
-        self.speed = min(60.0, max(8.0, self.speed + random.uniform(-4, 4)))
-        # turn back towards the centre when drifting too far away
-        if abs(self.lat - CENTER[0]) > RADIUS_DEG or abs(self.lng - CENTER[1]) > RADIUS_DEG:
-            to_centre = math.degrees(math.atan2(CENTER[1] - self.lng, CENTER[0] - self.lat)) % 360
-            self.heading = to_centre
-        km = self.speed * seconds / 3600.0
-        rad = math.radians(self.heading)
-        self.lat += km * math.cos(rad) / 111.0
-        self.lng += km * math.sin(rad) / (111.0 * math.cos(math.radians(self.lat)))
+
+        if self.progress >= 1.0:
+            self.speed = 0.0
+            return
+
+        distance_travelled = self.speed * seconds / 3600
+
+        if self.total_distance > 0:
+            self.progress += distance_travelled / self.total_distance
+
+        self.progress = min(self.progress, 1.0)
+
+        self.lat = (
+            self.start_lat
+            + (self.end_lat - self.start_lat) * self.progress
+        )
+
+        self.lng = (
+            self.start_lng
+            + (self.end_lng - self.start_lng) * self.progress
+        )
+
+        if self.progress >= 1.0:
+            self.lat = self.end_lat
+            self.lng = self.end_lng
+            self.speed = 0.0
 
     def ping(self, at):
+
         return {
             "lat": round(self.lat, 6),
             "lng": round(self.lng, 6),
             "speedKmh": round(self.speed, 1),
             "heading": round(self.heading, 1),
-            "recordedAt": iso(at),
+            "recordedAt": iso(at)
         }
 
 
 def post(base, token, vehicle_id, pings):
-    body = json.dumps({"vehicleId": vehicle_id, "positions": pings}).encode()
+
+    body = json.dumps({
+        "vehicleId": vehicle_id,
+        "positions": pings
+    }).encode()
+
     req = urllib.request.Request(
         f"{base}/api/tracking/positions",
         data=body,
         method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}"
+        }
     )
+
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return resp.status, resp.read().decode()
+
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()
+
     except urllib.error.URLError as e:
         return 0, str(e.reason)
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", default="http://localhost:8080")
-    ap.add_argument("--token", required=True, help="JWT sent as Bearer token")
-    ap.add_argument("--vehicles", required=True, help="vehicle ids, e.g. 1,2,3 or 1-50")
-    ap.add_argument("--interval", type=float, default=5.0, help="seconds between requests per vehicle")
-    ap.add_argument("--batch", type=int, default=1, help="pings per request (simulates buffering)")
-    ap.add_argument("--duration", type=float, default=0, help="stop after N seconds (0 = run until Ctrl+C)")
+
+    ap = argparse.ArgumentParser()
+
+    ap.add_argument(
+        "--base",
+        default="http://localhost:8081"
+    )
+
+    ap.add_argument(
+        "--token",
+        required=True
+    )
+
+    ap.add_argument(
+        "--vehicles",
+        default="1,2",
+        help="Vehicle IDs: 1, 2 or 1,2"
+    )
+
+    ap.add_argument(
+        "--interval",
+        type=float,
+        default=5.0
+    )
+
+    ap.add_argument(
+        "--batch",
+        type=int,
+        default=1
+    )
+
+    ap.add_argument(
+        "--duration",
+        type=float,
+        default=0
+    )
+
     args = ap.parse_args()
+
+    if args.interval <= 0:
+        sys.exit("--interval must be positive")
 
     if not 1 <= args.batch <= 500:
         sys.exit("--batch must be between 1 and 500")
-    vehicles = [Vehicle(i) for i in parse_ids(args.vehicles)]
+
+    vehicle_ids = [
+        int(value.strip())
+        for value in args.vehicles.split(",")
+        if value.strip()
+    ]
+
+    vehicles = []
+
+    for vehicle_id in vehicle_ids:
+
+        if vehicle_id not in ROUTES:
+            sys.exit(f"No route configured for vehicle {vehicle_id}")
+
+        vehicle = Vehicle(vehicle_id, ROUTES[vehicle_id])
+        vehicles.append(vehicle)
+
+        print(
+            f"Vehicle {vehicle_id} | {vehicle.city} | "
+            f"Start: {vehicle.start_lat}, {vehicle.start_lng} | "
+            f"Destination: {vehicle.end_lat}, {vehicle.end_lng}"
+        )
+
     spacing = args.interval / args.batch
+
     started = time.time()
-    sent = errors = 0
-    print(f"Simulating {len(vehicles)} vehicle(s), {args.batch} ping(s) every {args.interval}s -> {args.base}")
+    sent = 0
+    errors = 0
+
+    print("\nStarting vehicle simulation...")
 
     try:
+
         while True:
+
             round_start = time.time()
             now = datetime.now(timezone.utc)
-            for v in vehicles:
+
+            for vehicle in vehicles:
+
                 pings = []
+
                 for i in range(args.batch):
-                    v.step(spacing)
-                    pings.append(v.ping(now - timedelta(seconds=spacing * (args.batch - 1 - i))))
-                status, text = post(args.base, args.token, v.id, pings)
+
+                    vehicle.step(spacing)
+
+                    ping_time = now - timedelta(
+                        seconds=spacing * (args.batch - 1 - i)
+                    )
+
+                    pings.append(vehicle.ping(ping_time))
+
+                status, response = post(
+                    args.base,
+                    args.token,
+                    vehicle.id,
+                    pings
+                )
+
                 if status == 202:
                     sent += len(pings)
+
+                    print(
+                        f"Vehicle {vehicle.id} ({vehicle.city}) | "
+                        f"Lat: {vehicle.lat:.6f} | "
+                        f"Lng: {vehicle.lng:.6f} | "
+                        f"Progress: {vehicle.progress * 100:.1f}%"
+                    )
+
                 else:
                     errors += 1
-                    print(f"vehicle {v.id}: HTTP {status} {text[:200]}")
-            print(f"[{time.strftime('%H:%M:%S')}] pings sent: {sent}  failed requests: {errors}")
+
+                    print(
+                        f"Vehicle {vehicle.id}: "
+                        f"HTTP {status} {response[:200]}"
+                    )
+
             if args.duration and time.time() - started >= args.duration:
                 break
-            time.sleep(max(0.0, args.interval - (time.time() - round_start)))
+
+            elapsed = time.time() - round_start
+
+            time.sleep(max(0, args.interval - elapsed))
+
     except KeyboardInterrupt:
-        print("\nstopped")
+        print("\nSimulation stopped.")
+
+    print(f"\nTotal pings sent: {sent}")
+    print(f"Failed requests: {errors}")
 
 
 if __name__ == "__main__":

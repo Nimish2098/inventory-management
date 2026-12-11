@@ -1,6 +1,7 @@
 package com.miyuki.Inventory.Management.order;
 
 import com.miyuki.Inventory.Management.customer.Customer;
+import com.miyuki.Inventory.Management.logistics.fleet.Vehicle;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -40,6 +41,9 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vehicle_id")
+    private Vehicle vehicle;
     @PrePersist
     public void onCreate() {
         LocalDateTime now = LocalDateTime.now();

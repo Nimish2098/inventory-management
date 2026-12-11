@@ -1,7 +1,9 @@
 package com.miyuki.Inventory.Management.order;
 
+import com.miyuki.Inventory.Management.order.dto.AssignVehicleRequest;
 import com.miyuki.Inventory.Management.order.dto.CreateOrderRequest;
 import com.miyuki.Inventory.Management.order.dto.OrderResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,4 +44,12 @@ public class OrderController {
     public OrderResponse cancelOrder(@PathVariable Long id) {
         return orderService.cancelOrder(id);
     }
+
+    @PutMapping("/{id}/assign-vehicle")
+    public OrderResponse assignVehicle(
+        @PathVariable Long id,
+        @Valid @RequestBody AssignVehicleRequest request) {return orderService.assignVehicle(id, request.vehicleId());}
+
+    @PutMapping("/{id}/confirm")
+    public OrderResponse confirmOrder(@PathVariable Long id) {return orderService.confirmOrder(id);}
 }

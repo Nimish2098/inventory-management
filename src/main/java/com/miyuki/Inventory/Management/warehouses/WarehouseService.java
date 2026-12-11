@@ -168,8 +168,20 @@ public class WarehouseService {
                         "Duplicate code in CSV: " + code
                     );
                 }
+                Double latitude = parseOptionalDouble(row, "latitude");
+                Double longitude = parseOptionalDouble(row, "longitude");
 
-                requests.add(new CreateWarehouseRequest(code, name, capacity));
+                requests.add(new CreateWarehouseRequest(
+                    code,
+                    name,
+                    capacity,
+                    optionalValue(row, "address"),
+                    optionalValue(row, "city"),
+                    optionalValue(row, "state"),
+                    optionalValue(row, "postalCode"),
+                    latitude,
+                    longitude
+                ));
             }
 
             if (requests.isEmpty()) {
@@ -208,6 +220,29 @@ public class WarehouseService {
         } catch (Exception ex) {
             throw new IllegalArgumentException(
                 "Could not read warehouse CSV: " + ex.getMessage(), ex
+            );
+        }
+    }
+    private String optionalValue(CSVRecord row, String header) {
+        if (!row.isMapped(header)) {
+            return null;
+        }
+
+        String value = row.get(header).trim();
+        return value.isBlank() ? null : value;
+    }
+    private Double parseOptionalDouble(CSVRecord row, String header) {
+        String value = optionalValue(row, header);
+
+        if (value == null) {
+            return null;
+        }
+
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException(
+                "Invalid " + header + " at CSV row " + row.getRecordNumber()
             );
         }
     }
