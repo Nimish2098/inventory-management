@@ -1,6 +1,5 @@
 package com.miyuki.Inventory.Management;
 
-import com.miyuki.Inventory.Management.test.PostgresIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
