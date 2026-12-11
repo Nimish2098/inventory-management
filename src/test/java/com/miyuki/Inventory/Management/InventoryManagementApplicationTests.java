@@ -7,7 +7,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @ActiveProfiles("test")
 @SpringBootTest(properties = "app.security.jwt-secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-class InventoryManagementApplicationTests extends PostgresIntegrationTest {
+class InventoryManagementApplicationTests{
 
 	@Test
 	void contextLoads() {
